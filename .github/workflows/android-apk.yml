@@ -33,6 +33,18 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Add fallback default_web_client_id if missing
+        run: |
+          if ! grep -rn "default_web_client_id" app/src/main/res/ 2>/dev/null; then
+            mkdir -p app/src/main/res/values
+            cat << 'EOF' > app/src/main/res/values/firebase_fallback.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="default_web_client_id">placeholder-client-id</string>
+          </resources>
+          EOF
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
