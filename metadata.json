@@ -1,0 +1,6 @@
+{
+  "name": "Student Life",
+  "description": "All-in-One Student Platform for study planning, custom timetables, budget diet plans, sports records, community discussions, and skill-based work.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

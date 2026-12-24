@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Account profile for Student, Company, Advertiser, or Admin",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["STUDENT", "COMPANY", "ADVERTISER", "ADMIN"] },
+        "classLevel": { "type": "integer" },
+        "board": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "city": { "type": "string" },
+        "photoData": { "type": "string" },
+        "bio": { "type": "string" },
+        "skills": { "type": "array" },
+        "portfolioLinks": { "type": "array" },
+        "companyName": { "type": "string" },
+        "companyVerified": { "type": "boolean" },
+        "businessName": { "type": "string" },
+        "emailVerified": { "type": "boolean" },
+        "walletAvailable": { "type": "number" },
+        "walletPending": { "type": "number" },
+        "walletTotalEarned": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "role", "createdAt", "updatedAt"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Daily timetable study or activity slot",
+      "type": "object",
+      "properties": {
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "subject": { "type": "string" },
+        "notes": { "type": "string" },
+        "source": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["startTime", "endTime", "subject", "createdAt", "updatedAt"]
+    },
+    "ExamCountdown": {
+      "title": "ExamCountdown",
+      "description": "Upcoming exam target date",
+      "type": "object",
+      "properties": {
+        "examName": { "type": "string" },
+        "examDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examName", "examDateMillis", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Daily task and revision checklist item",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "completed", "createdAt", "updatedAt"]
+    },
+    "DietPlan": {
+      "title": "DietPlan",
+      "description": "Saved budget Indian student meal plan",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "dailyBudgetInr": { "type": "integer" },
+        "foodPreference": { "type": "string" },
+        "goal": { "type": "string" },
+        "restrictions": { "type": "array" },
+        "totalCalories": { "type": "integer" },
+        "totalProteinG": { "type": "integer" },
+        "totalCarbsG": { "type": "integer" },
+        "totalFatsG": { "type": "integer" },
+        "totalCostInr": { "type": "integer" },
+        "mealsSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "dailyBudgetInr", "foodPreference", "goal", "totalCostInr", "createdAt", "updatedAt"]
+    },
+    "SportsLog": {
+      "title": "SportsLog",
+      "description": "Sports PR record, upcoming competition, or medal achievement",
+      "type": "object",
+      "properties": {
+        "entryType": { "type": "string", "enum": ["PR", "COMPETITION", "ACHIEVEMENT"] },
+        "sport": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "metricValue": { "type": "number" },
+        "metricUnit": { "type": "string" },
+        "lowerIsBetter": { "type": "boolean" },
+        "dateLabel": { "type": "string" },
+        "location": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryType", "sport", "eventTitle", "dateLabel", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Admin-managed QR settings, packages, and platform commission",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string" },
+        "merchantName": { "type": "string" },
+        "qrImageData": { "type": "string" },
+        "commissionPercent": { "type": "number" },
+        "packagesJson": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Class 6-12 curated notes and PDF links",
+      "type": "object",
+      "properties": {
+        "classLevel": { "type": "integer" },
+        "subject": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "board": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classLevel", "subject", "title", "url", "createdAt"]
+    },
+    "UsedUtr": {
+      "title": "UsedUtr",
+      "description": "Global anti-duplicate 12-digit UTR registry",
+      "type": "object",
+      "properties": {
+        "utr": { "type": "string" },
+        "userId": { "type": "string" },
+        "purpose": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["utr", "userId", "purpose", "amountInr", "createdAt"]
+    },
+    "TimetableOrder": {
+      "title": "TimetableOrder",
+      "description": "Paid custom timetable order",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "board": { "type": "string" },
+        "schoolTimings": { "type": "string" },
+        "coachingTimings": { "type": "string" },
+        "weakSubjects": { "type": "string" },
+        "strongSubjects": { "type": "string" },
+        "targetExam": { "type": "string" },
+        "sportsSleepHours": { "type": "string" },
+        "packageName": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "utr": { "type": "string" },
+        "screenshotData": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "VERIFIED_IN_PROGRESS", "DELIVERED", "REJECTED_REFUNDED"] },
+        "deliveredSlots": { "type": "array" },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentName", "classLevel", "board", "packageName", "amountInr", "utr", "status", "createdAt", "updatedAt"]
+    },
+    "WorkProject": {
+      "title": "WorkProject",
+      "description": "Student Work Hub skill project posted by a company",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "companyVerified": { "type": "boolean" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "requiredSkills": { "type": "array" },
+        "budgetInr": { "type": "number" },
+        "deadline": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ASSIGNED", "COMPLETED", "CLOSED"] },
+        "assignedStudentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "title", "category", "budgetInr", "deadline", "status", "createdAt", "updatedAt"]
+    },
+    "WorkApplication": {
+      "title": "WorkApplication",
+      "description": "Student application to a work project",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "projectTitle": { "type": "string" },
+        "companyId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentSkills": { "type": "array" },
+        "pitch": { "type": "string" },
+        "portfolioLink": { "type": "string" },
+        "budgetInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["APPLIED", "SHORTLISTED", "ASSIGNED", "COMPLETED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "companyId", "studentId", "studentName", "pitch", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Discussion post in Student Community",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorClass": { "type": "string" },
+        "title": { "type": "string" },
+        "topic": { "type": "string" },
+        "content": { "type": "string" },
+        "imageData": { "type": "string" },
+        "likedByUids": { "type": "array" },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "topic", "content", "likeCount", "commentCount", "createdAt", "updatedAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment or nested reply on a community post",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "content": { "type": "string" },
+        "parentCommentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "content", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Report submitted against a community post",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "postTitle": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "DISMISSED", "ACTIONED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "postTitle", "reporterId", "reason", "status", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Advertisement submission by an Advertiser",
+      "type": "object",
+      "properties": {
+        "advertiserId": { "type": "string" },
+        "advertiserName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "imageData": { "type": "string" },
+        "targetSection": { "type": "string" },
+        "packageName": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "utr": { "type": "string" },
+        "screenshotData": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["advertiserId", "title", "targetSection", "packageName", "amountInr", "utr", "status", "createdAt", "updatedAt"]
+    },
+    "AdThread": {
+      "title": "AdThread",
+      "description": "Advertiser-Admin messaging thread with call approval toggle",
+      "type": "object",
+      "properties": {
+        "advertiserId": { "type": "string" },
+        "advertiserName": { "type": "string" },
+        "callApproved": { "type": "boolean" },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["advertiserId", "advertiserName", "callApproved", "updatedAt"]
+    },
+    "AdMessage": {
+      "title": "AdMessage",
+      "description": "Individual message inside an Advertiser-Admin chat thread",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderRole", "text", "createdAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Financial transaction ledger entry (recharge, payout, ad payment, withdrawal)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userRole": { "type": "string" },
+        "txType": { "type": "string", "enum": ["RECHARGE", "PAYOUT", "AD_PAYMENT", "WITHDRAWAL", "TIMETABLE_ORDER"] },
+        "amountInr": { "type": "number" },
+        "commissionInr": { "type": "number" },
+        "netAmountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "PROCESSING", "SUCCESSFUL", "FAILED", "REFUNDED"] },
+        "utr": { "type": "string" },
+        "payoutDetails": { "type": "string" },
+        "guardianConfirmed": { "type": "boolean" },
+        "description": { "type": "string" },
+        "screenshotData": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txType", "amountInr", "status", "description", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profile document" },
+    "/users/{userId}/timetable_slots/{slotId}": { "schema": "TimetableSlot", "description": "Personal timetable slots" },
+    "/users/{userId}/exams/{examId}": { "schema": "ExamCountdown", "description": "Exam countdown timers" },
+    "/users/{userId}/tasks/{taskId}": { "schema": "StudyTask", "description": "Daily study checklist tasks" },
+    "/users/{userId}/diet_plans/{planId}": { "schema": "DietPlan", "description": "Saved budget diet plans" },
+    "/users/{userId}/sports_logs/{recordId}": { "schema": "SportsLog", "description": "Sports PR logs and competitions" },
+    "/app_config/{configId}": { "schema": "AppConfig", "description": "Permanent Admin QR, packages, and platform fee" },
+    "/study_materials/{materialId}": { "schema": "StudyMaterial", "description": "Class 6-12 curated study links" },
+    "/used_utrs/{utr}": { "schema": "UsedUtr", "description": "Anti-duplicate UTR registry" },
+    "/timetable_orders/{orderId}": { "schema": "TimetableOrder", "description": "Paid custom timetable orders" },
+    "/work_projects/{projectId}": { "schema": "WorkProject", "description": "Student Work Hub projects" },
+    "/work_applications/{appId}": { "schema": "WorkApplication", "description": "Student project applications" },
+    "/community_posts/{postId}": { "schema": "CommunityPost", "description": "Community posts" },
+    "/community_posts/{postId}/comments/{commentId}": { "schema": "CommunityComment", "description": "Post comments and nested replies" },
+    "/community_reports/{reportId}": { "schema": "CommunityReport", "description": "Community moderation reports" },
+    "/ads/{adId}": { "schema": "AdCampaign", "description": "Advertiser campaigns" },
+    "/ad_threads/{advertiserId}": { "schema": "AdThread", "description": "Advertiser-Admin chat threads" },
+    "/ad_threads/{advertiserId}/messages/{messageId}": { "schema": "AdMessage", "description": "Chat messages" },
+    "/transactions/{txId}": { "schema": "WalletTransaction", "description": "Wallet ledger and withdrawals" },
+    "/users/{userId}/career_progress/{trackId}": { "schema": "CareerProgress", "description": "Per-student career checklist progress" },
+    "/scholarships_events/{itemId}": { "schema": "ScholarshipEvent", "description": "Admin-managed scholarships and student events" },
+    "/users/{userId}/attendance/{subjectId}": { "schema": "AttendanceRecord", "description": "Subject-wise attendance records" },
+    "/users/{userId}/budget_entries/{entryId}": { "schema": "BudgetEntry", "description": "Student pocket money and expense logs" },
+    "/users/{userId}/language_logs/{logId}": { "schema": "LanguageLog", "description": "Daily language practice logs" },
+    "/users/{userId}/certificates/{certId}": { "schema": "CertificateItem", "description": "Certificates and achievements vault" },
+    "/support_tickets/{ticketId}": { "schema": "SupportTicket", "description": "Help desk tickets" },
+    "/notifications/{notifId}": { "schema": "AppNotification", "description": "Admin broadcast notifications" }
+  }
+}

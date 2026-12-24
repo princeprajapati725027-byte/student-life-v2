@@ -1,0 +1,714 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'princeprajapati725027@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function validOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function validStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.role in ['STUDENT', 'COMPANY', 'ADVERTISER', 'ADMIN'] &&
+        validOptString(data, 'email', 160) &&
+        (!('classLevel' in data) || (data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12)) &&
+        validOptString(data, 'board', 40) &&
+        validOptString(data, 'schoolName', 160) &&
+        validOptString(data, 'city', 100) &&
+        validOptString(data, 'photoData', 150000) &&
+        validOptString(data, 'bio', 500) &&
+        validStringList(data, 'skills', 20) &&
+        validStringList(data, 'portfolioLinks', 10) &&
+        validOptString(data, 'companyName', 160) &&
+        (!('companyVerified' in data) || data.companyVerified is bool) &&
+        validOptString(data, 'businessName', 160) &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        (!('walletAvailable' in data) || (data.walletAvailable is number && data.walletAvailable >= 0)) &&
+        (!('walletPending' in data) || (data.walletPending is number && data.walletPending >= 0)) &&
+        (!('walletTotalEarned' in data) || (data.walletTotalEarned is number && data.walletTotalEarned >= 0)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTimetableSlot(data) {
+      return data.startTime is string && data.startTime.size() >= 1 && data.startTime.size() <= 20 &&
+        data.endTime is string && data.endTime.size() >= 1 && data.endTime.size() <= 20 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        validOptString(data, 'notes', 300) &&
+        validOptString(data, 'source', 40) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExam(data) {
+      return data.examName is string && data.examName.size() >= 1 && data.examName.size() <= 120 &&
+        data.examDateMillis is int && data.examDateMillis > 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudyTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        validOptString(data, 'subject', 80) &&
+        data.completed is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDietPlan(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.dailyBudgetInr is int && data.dailyBudgetInr >= 30 && data.dailyBudgetInr <= 5000 &&
+        data.foodPreference is string && data.foodPreference.size() <= 40 &&
+        data.goal is string && data.goal.size() <= 60 &&
+        validStringList(data, 'restrictions', 10) &&
+        (!('totalCalories' in data) || data.totalCalories is int) &&
+        (!('totalProteinG' in data) || data.totalProteinG is int) &&
+        (!('totalCarbsG' in data) || data.totalCarbsG is int) &&
+        (!('totalFatsG' in data) || data.totalFatsG is int) &&
+        data.totalCostInr is int && data.totalCostInr >= 0 &&
+        validOptString(data, 'mealsSummary', 2500) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSportsLog(data) {
+      return data.entryType in ['PR', 'COMPETITION', 'ACHIEVEMENT'] &&
+        data.sport is string && data.sport.size() >= 1 && data.sport.size() <= 60 &&
+        data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 140 &&
+        (!('metricValue' in data) || data.metricValue is number) &&
+        validOptString(data, 'metricUnit', 30) &&
+        (!('lowerIsBetter' in data) || data.lowerIsBetter is bool) &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40 &&
+        validOptString(data, 'location', 140) &&
+        validOptString(data, 'notes', 400) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return validOptString(data, 'upiId', 120) &&
+        validOptString(data, 'merchantName', 120) &&
+        validOptString(data, 'qrImageData', 200000) &&
+        (!('commissionPercent' in data) || (data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 50)) &&
+        validOptString(data, 'packagesJson', 10000) &&
+        (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidStudyMaterial(data) {
+      return data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 500 &&
+        validOptString(data, 'board', 40) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUsedUtr(data, utrId) {
+      return utrId.matches('^[0-9]{12}$') &&
+        data.utr == utrId &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 60 &&
+        data.amountInr is number && data.amountInr > 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTimetableOrder(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+        data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        data.board is string && data.board.size() <= 40 &&
+        validOptString(data, 'schoolTimings', 120) &&
+        validOptString(data, 'coachingTimings', 120) &&
+        validOptString(data, 'weakSubjects', 200) &&
+        validOptString(data, 'strongSubjects', 200) &&
+        validOptString(data, 'targetExam', 80) &&
+        validOptString(data, 'sportsSleepHours', 100) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 100 &&
+        data.amountInr is number && data.amountInr > 0 &&
+        data.utr is string && data.utr.matches('^[0-9]{12}$') &&
+        validOptString(data, 'screenshotData', 200000) &&
+        data.status in ['PENDING_VERIFICATION', 'VERIFIED_IN_PROGRESS', 'DELIVERED', 'REJECTED_REFUNDED'] &&
+        (!('deliveredSlots' in data) || (data.deliveredSlots is list && data.deliveredSlots.size() <= 40)) &&
+        validOptString(data, 'adminNotes', 500) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkProject(data) {
+      return data.companyId is string && data.companyId.size() <= 128 &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 140 &&
+        (!('companyVerified' in data) || data.companyVerified is bool) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        validOptString(data, 'description', 1500) &&
+        validStringList(data, 'requiredSkills', 15) &&
+        data.budgetInr is number && data.budgetInr > 0 && data.budgetInr <= 500000 &&
+        data.deadline is string && data.deadline.size() >= 1 && data.deadline.size() <= 60 &&
+        data.status in ['OPEN', 'ASSIGNED', 'COMPLETED', 'CLOSED'] &&
+        validOptString(data, 'assignedStudentId', 128) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkApplication(data) {
+      return data.projectId is string && data.projectId.size() <= 128 &&
+        validOptString(data, 'projectTitle', 140) &&
+        data.companyId is string && data.companyId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+        validStringList(data, 'studentSkills', 15) &&
+        data.pitch is string && data.pitch.size() >= 1 && data.pitch.size() <= 1000 &&
+        validOptString(data, 'portfolioLink', 300) &&
+        (!('budgetInr' in data) || (data.budgetInr is number && data.budgetInr >= 0)) &&
+        data.status in ['APPLIED', 'SHORTLISTED', 'ASSIGNED', 'COMPLETED', 'REJECTED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        validOptString(data, 'authorClass', 40) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 60 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 2500 &&
+        validOptString(data, 'imageData', 200000) &&
+        validStringList(data, 'likedByUids', 500) &&
+        data.likeCount is int && data.likeCount >= 0 &&
+        data.commentCount is int && data.commentCount >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityComment(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+        validOptString(data, 'parentCommentId', 128) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCommunityReport(data) {
+      return data.postId is string && data.postId.size() <= 128 &&
+        data.postTitle is string && data.postTitle.size() <= 160 &&
+        data.reporterId is string && data.reporterId.size() <= 128 &&
+        data.reason in ['Spam', 'Abusive Content', 'Misinformation', 'Inappropriate'] &&
+        validOptString(data, 'details', 500) &&
+        data.status in ['OPEN', 'DISMISSED', 'ACTIONED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAdCampaign(data) {
+      return data.advertiserId is string && data.advertiserId.size() <= 128 &&
+        validOptString(data, 'advertiserName', 120) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        validOptString(data, 'description', 600) &&
+        validOptString(data, 'imageData', 200000) &&
+        data.targetSection in ['Home Banner', 'Study Section', 'Community Feed', 'Featured Placement'] &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 100 &&
+        data.amountInr is number && data.amountInr > 0 &&
+        data.utr is string && data.utr.matches('^[0-9]{12}$') &&
+        validOptString(data, 'screenshotData', 200000) &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdThread(data) {
+      return data.advertiserId is string && data.advertiserId.size() <= 128 &&
+        data.advertiserName is string && data.advertiserName.size() >= 1 && data.advertiserName.size() <= 120 &&
+        data.callApproved is bool &&
+        validOptString(data, 'lastMessage', 500) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdMessage(data) {
+      return data.senderId is string && data.senderId.size() <= 128 &&
+        data.senderRole in ['ADVERTISER', 'ADMIN'] &&
+        validOptString(data, 'senderName', 120) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        validOptString(data, 'userName', 120) &&
+        validOptString(data, 'userRole', 30) &&
+        data.txType in ['RECHARGE', 'PAYOUT', 'AD_PAYMENT', 'WITHDRAWAL', 'TIMETABLE_ORDER'] &&
+        data.amountInr is number && data.amountInr > 0 && data.amountInr <= 500000 &&
+        (!('commissionInr' in data) || (data.commissionInr is number && data.commissionInr >= 0)) &&
+        (!('netAmountInr' in data) || (data.netAmountInr is number && data.netAmountInr >= 0)) &&
+        data.status in ['PENDING', 'PROCESSING', 'SUCCESSFUL', 'FAILED', 'REFUNDED'] &&
+        validOptString(data, 'utr', 20) &&
+        validOptString(data, 'payoutDetails', 300) &&
+        (!('guardianConfirmed' in data) || data.guardianConfirmed is bool) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 400 &&
+        validOptString(data, 'screenshotData', 200000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Phase 4 Validation Helpers ---
+    function isValidCareerProgress(data) {
+      return data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 60 &&
+        validStringList(data, 'completedSteps', 30) &&
+        validOptString(data, 'notes', 500) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScholarshipEvent(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.entryType in ['SCHOLARSHIP', 'EVENT'] &&
+        validOptString(data, 'eligibility', 300) &&
+        validOptString(data, 'deadline', 80) &&
+        validOptString(data, 'amountOrPrize', 100) &&
+        validOptString(data, 'applyUrl', 400) &&
+        validOptString(data, 'description', 800) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendance(data) {
+      return data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.presentCount is int && data.presentCount >= 0 &&
+        data.absentCount is int && data.absentCount >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBudgetEntry(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.entryType in ['INCOME', 'EXPENSE'] &&
+        data.amountInr is number && data.amountInr > 0 && data.amountInr <= 1000000 &&
+        validOptString(data, 'dateLabel', 40) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLanguageLog(data) {
+      return data.language is string && data.language.size() >= 1 && data.language.size() <= 60 &&
+        data.minutesPracticed is int && data.minutesPracticed > 0 && data.minutesPracticed <= 600 &&
+        validOptString(data, 'dateLabel', 40) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCertificate(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        validOptString(data, 'issuer', 120) &&
+        validOptString(data, 'dateLabel', 40) &&
+        validOptString(data, 'imageData', 200000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        validOptString(data, 'userName', 100) &&
+        validOptString(data, 'userRole', 30) &&
+        data.issueType is string && data.issueType.size() >= 1 && data.issueType.size() <= 60 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1200 &&
+        data.status in ['OPEN', 'RESOLVED'] &&
+        validOptString(data, 'adminReply', 1000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins registry (read-only from client)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // User Profiles & Personal Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if (isOwner(userId) || isAdmin()) &&
+        isValidId(userId) &&
+        incoming().userId == userId &&
+        (incoming().role != 'ADMIN' || isAdmin()) &&
+        (!('companyVerified' in incoming()) || incoming().companyVerified == false || isAdmin()) &&
+        (!('walletAvailable' in incoming()) || incoming().walletAvailable == 0 || isAdmin()) &&
+        (!('walletPending' in incoming()) || incoming().walletPending == 0 || isAdmin()) &&
+        (!('walletTotalEarned' in incoming()) || incoming().walletTotalEarned == 0 || isAdmin()) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (incoming().role != 'ADMIN' || existing().role == 'ADMIN') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'role', 'classLevel', 'board', 'schoolName', 'city',
+            'photoData', 'bio', 'skills', 'portfolioLinks', 'companyName',
+            'businessName', 'emailVerified', 'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if isAdmin();
+
+      match /timetable_slots/{slotId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(slotId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(slotId) && isValidTimetableSlot(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(slotId) && isValidTimetableSlot(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /exams/{examId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(examId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(examId) && isValidExam(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(examId) && isValidExam(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /tasks/{taskId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(taskId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(taskId) && isValidStudyTask(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(taskId) && isValidStudyTask(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /diet_plans/{planId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(planId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(planId) && isValidDietPlan(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(planId) && isValidDietPlan(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /sports_logs/{recordId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(recordId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(recordId) && isValidSportsLog(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(recordId) && isValidSportsLog(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /career_progress/{trackId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(trackId);
+        allow create, update: if (isOwner(userId) || isAdmin()) && isValidId(trackId) && isValidCareerProgress(incoming());
+      }
+
+      match /attendance/{subjectId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(subjectId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(subjectId) && isValidAttendance(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(subjectId) && isValidAttendance(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /budget_entries/{entryId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(entryId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(entryId) && isValidBudgetEntry(incoming());
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(entryId) && isValidBudgetEntry(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+      }
+
+      match /language_logs/{logId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(logId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(logId) && isValidLanguageLog(incoming());
+        allow update: if false;
+      }
+
+      match /certificates/{certId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get, delete: if (isOwner(userId) || isAdmin()) && isValidId(certId);
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(certId) && isValidCertificate(incoming());
+        allow update: if false;
+      }
+    }
+
+    // App Configuration (Permanent Admin QR, Packages, Platform Fee)
+    match /app_config/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Curated Study Materials
+    match /study_materials/{materialId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(materialId) && isValidStudyMaterial(incoming());
+      allow update: if isAdmin() && isValidId(materialId) && isValidStudyMaterial(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(materialId);
+    }
+
+    // Global Anti-Duplicate UTR Registry
+    match /used_utrs/{utr} {
+      allow get: if isSignedIn() && isValidId(utr);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidUsedUtr(incoming(), utr) &&
+        incoming().userId == request.auth.uid &&
+        !exists(/databases/$(database)/documents/used_utrs/$(utr));
+      allow update, delete: if isAdmin();
+    }
+
+    // Custom Timetable Orders
+    match /timetable_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(orderId) &&
+        isValidTimetableOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_VERIFICATION';
+      allow update: if isAdmin() && isValidId(orderId) && isValidTimetableOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Student Work Hub Projects
+    match /work_projects/{projectId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(projectId) &&
+        isValidWorkProject(incoming()) &&
+        incoming().companyId == request.auth.uid &&
+        incoming().status == 'OPEN';
+      allow update: if isSignedIn() && isValidId(projectId) && isValidWorkProject(incoming()) && (
+        isAdmin() || (
+          existing().companyId == request.auth.uid &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'requiredSkills', 'budgetInr', 'deadline', 'status', 'assignedStudentId', 'updatedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && isValidId(projectId) && (existing().companyId == request.auth.uid || isAdmin());
+    }
+
+    // Work Applications
+    match /work_applications/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (
+        existing().studentId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid ||
+        resource.data.companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(appId) &&
+        isValidWorkApplication(incoming()) &&
+        incoming().studentId == request.auth.uid &&
+        incoming().status == 'APPLIED';
+      allow update: if isSignedIn() && isValidId(appId) && isValidWorkApplication(incoming()) && (
+        isAdmin() || (
+          existing().companyId == request.auth.uid &&
+          existing().status != 'COMPLETED' &&
+          incoming().studentId == existing().studentId &&
+          incoming().companyId == existing().companyId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    // Student Community Posts & Comments
+    match /community_posts/{postId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(postId) &&
+        isValidCommunityPost(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likeCount == 0 &&
+        incoming().commentCount == 0;
+      allow update: if isSignedIn() && isValidId(postId) && isValidCommunityPost(incoming()) && (
+        isAdmin() || (
+          existing().authorId == request.auth.uid &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'topic', 'content', 'imageData', 'updatedAt'])
+        ) || (
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['likedByUids', 'likeCount', 'commentCount', 'updatedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(commentId) &&
+          isValidCommunityComment(incoming()) &&
+          incoming().authorId == request.auth.uid;
+        allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Community Reports (Moderation)
+    match /community_reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        isValidCommunityReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'OPEN';
+      allow update: if isAdmin() && isValidId(reportId) && isValidCommunityReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Advertisement Campaigns
+    match /ads/{adId} {
+      allow get: if isSignedIn() && isValidId(adId) && (
+        existing().status == 'APPROVED' ||
+        existing().advertiserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.status == 'APPROVED' ||
+        resource.data.advertiserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(adId) &&
+        isValidAdCampaign(incoming()) &&
+        incoming().advertiserId == request.auth.uid &&
+        incoming().status == 'PENDING';
+      allow update: if isAdmin() && isValidId(adId) && isValidAdCampaign(incoming()) &&
+        incoming().advertiserId == existing().advertiserId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adId);
+    }
+
+    // Advertiser-Admin Communication Threads (Calls require Admin approval)
+    match /ad_threads/{advertiserId} {
+      allow get: if isOwner(advertiserId) || isAdmin();
+      allow list: if isSignedIn() && (resource.data.advertiserId == request.auth.uid || isAdmin());
+      allow create: if isOwner(advertiserId) && isValidId(advertiserId) &&
+        isValidAdThread(incoming()) &&
+        incoming().advertiserId == advertiserId &&
+        incoming().callApproved == false;
+      allow update: if isSignedIn() && isValidId(advertiserId) && isValidAdThread(incoming()) && (
+        isAdmin() || (
+          isOwner(advertiserId) &&
+          incoming().advertiserId == existing().advertiserId &&
+          incoming().callApproved == existing().callApproved &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow get, list: if isOwner(advertiserId) || isAdmin();
+        allow create: if (isOwner(advertiserId) || isAdmin()) && isValidId(messageId) &&
+          isValidAdMessage(incoming()) &&
+          incoming().senderId == request.auth.uid &&
+          (incoming().senderRole == 'ADVERTISER' || isAdmin());
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Wallet Transactions & Withdrawals
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(txId) &&
+        isValidTransaction(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING';
+      allow update: if isAdmin() && isValidId(txId) && isValidTransaction(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    // --- Phase 4 Top-Level Collections ---
+
+    // Scholarships & Student Events Board
+    match /scholarships_events/{itemId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(itemId) && isValidScholarshipEvent(incoming());
+      allow update: if isAdmin() && isValidId(itemId) && isValidScholarshipEvent(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Support Centre Tickets
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN';
+      allow update: if isAdmin() && isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // Admin Broadcast Notifications
+    match /notifications/{notifId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(notifId) && isValidNotification(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}
