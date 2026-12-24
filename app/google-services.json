@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "777965003915",
+    "project_id": "student-life-fec5e",
+    "storage_bucket": "student-life-fec5e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:777965003915:android:4253484b849cd64587208e",
+        "android_client_info": {
+          "package_name": "com.aistudio.studentlife.qvrkzm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdiz6gZWLmU_Qkbu89bVNuvTm4FbwdhQE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
